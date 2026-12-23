@@ -1,3 +1,6 @@
 {
-  "/eventos/[slug]/page": "app/eventos/[slug]/page.js"
+  "/admin/page": "app/admin/page.js",
+  "/api/consultar/route": "app/api/consultar/route.js",
+  "/api/egresados/route": "app/api/egresados/route.js",
+  "/page": "app/page.js"
 }

@@ -1,6 +1,53 @@
 'use client'
 import { useState } from 'react'
 
+const URL_RENOVACION = 'https://www.aseduis.com/store/product/anualidad-especial/'
+const FIN_PROMOCION = new Date('2027-01-01T00:00:00-05:00')
+
+const css = `
+  body { margin: 0; }
+  .pg, .pg * { box-sizing: border-box; }
+  .pg { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; align-items: center; padding: 40px 16px 24px; background: #f6f6f7; border-top: 4px solid #be1522; color: #18181b; font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+  .pg p, .pg h1, .pg h2 { margin: 0; }
+  .contenido { width: 100%; max-width: 460px; flex: 1; }
+  .tarjeta { background: #fff; border: 1px solid #e4e4e7; border-radius: 16px; box-shadow: 0 1px 2px rgba(0,0,0,.04), 0 12px 32px rgba(0,0,0,.06); }
+  .principal { padding: 32px; }
+  .logo { height: 136px; overflow: hidden; display: flex; align-items: center; justify-content: center; margin-bottom: 24px; }
+  .logo img { height: 211px; width: auto; flex-shrink: 0; }
+  .encabezado { text-align: center; padding-top: 24px; margin-bottom: 24px; border-top: 1px solid #ececee; }
+  .encabezado h1 { font-size: 22px; line-height: 1.3; font-weight: 700; letter-spacing: -.02em; }
+  .encabezado p { margin-top: 6px; font-size: 14px; line-height: 1.5; color: #63636b; }
+  .etiqueta { display: block; margin-bottom: 8px; font-size: 14px; font-weight: 600; color: #3f3f46; }
+  .campo { width: 100%; height: 48px; padding: 0 14px; font: inherit; font-size: 16px; color: #18181b; background: #fff; border: 1px solid #c9c9cf; border-radius: 10px; outline: none; transition: border-color .15s, box-shadow .15s; }
+  .campo::placeholder { color: #8b8b94; }
+  .campo:focus { border-color: #be1522; box-shadow: 0 0 0 3px rgba(190,21,34,.14); }
+  .boton { width: 100%; height: 48px; display: flex; align-items: center; justify-content: center; gap: 8px; font: inherit; font-size: 15px; font-weight: 600; color: #fff; background: #be1522; border: 0; border-radius: 10px; cursor: pointer; text-decoration: none; transition: background .15s; }
+  .boton:hover { background: #a0111c; }
+  .boton:focus-visible, .pie a:focus-visible { outline: 3px solid rgba(190,21,34,.35); outline-offset: 2px; }
+  .boton:disabled { background: #e8e8eb; color: #6b6b74; cursor: not-allowed; }
+  .principal .boton { margin-top: 12px; }
+  .error { margin-top: 16px; padding: 14px 16px; font-size: 14px; line-height: 1.5; color: #991b1b; background: #fef2f2; border: 1px solid #fecaca; border-radius: 12px; }
+  .resultado { margin-top: 16px; padding: 24px; }
+  .resultado-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+  .resultado h2 { font-size: 17px; line-height: 1.35; font-weight: 700; overflow-wrap: anywhere; }
+  .cedula { margin-top: 4px !important; font-size: 14px; color: #63636b; }
+  .estado { flex-shrink: 0; padding: 5px 12px; font-size: 13px; font-weight: 600; border-radius: 999px; }
+  .estado.si { color: #166534; background: #dcfce7; }
+  .estado.no { color: #991b1b; background: #fee2e2; }
+  .vigencia { display: flex; justify-content: space-between; gap: 16px; margin-top: 18px; padding-top: 16px; font-size: 14px; border-top: 1px solid #ececee; }
+  .vigencia span { color: #63636b; }
+  .renovar { margin-top: 20px; padding: 18px; background: #fffaf0; border: 1px solid #f5dfae; border-radius: 12px; }
+  .renovar h3 { margin: 0; font-size: 15px; font-weight: 700; color: #713f12; }
+  .renovar p { margin: 6px 0 14px; font-size: 14px; line-height: 1.5; color: #713f12; }
+  .pie { margin-top: 32px; text-align: center; font-size: 13px; line-height: 1.6; color: #6b6b74; }
+  .pie a { color: #3f3f46; font-weight: 600; text-decoration: none; }
+  .pie a:hover { color: #be1522; text-decoration: underline; }
+  .giro { animation: giro 1s linear infinite; }
+  @keyframes giro { to { transform: rotate(360deg); } }
+  @media (max-width: 480px) { .pg { padding-top: 20px; } .principal { padding: 24px 20px; } .resultado { padding: 20px; } }
+  @media (prefers-reduced-motion: reduce) { .giro { animation-duration: 3s; } }
+`
+
 export default function ConsultaPage() {
   const [cedula, setCedula] = useState('')
   const [resultado, setResultado] = useState(null)
@@ -13,100 +60,97 @@ export default function ConsultaPage() {
     setError('')
     setResultado(null)
 
-    const res = await fetch(`/api/consultar?cedula=${cedula}`)
-    const data = await res.json()
-
-    if (!res.ok) setError(data.error)
-    else setResultado(data)
-    setCargando(false)
+    try {
+      const res = await fetch(`/api/consultar?cedula=${cedula}`)
+      const data = await res.json()
+      if (!res.ok) setError(data.error)
+      else setResultado(data)
+    } catch {
+      setError('No pudimos realizar la consulta. Intenta de nuevo.')
+    } finally {
+      setCargando(false)
+    }
   }
 
   const activo = resultado?.estado === 'Activo'
-
-  const styles = {
-    page: { minHeight: '100vh', background: '#f4f4f5', display: 'flex', alignItems: 'flex-start', justifyContent: 'center', padding: '52px 20px 64px', fontFamily: '"Geist", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif' },
-    wrapper: { width: '100%', maxWidth: 420 },
-    brand: { textAlign: 'center', marginBottom: 32 },
-    logoWrap: { width: '100%', height: 200, display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 16 },
-    logoImg: { width: 'auto', height: '100%', maxHeight: 200, objectFit: 'contain' },
-    brandTitle: { fontSize: 17, fontWeight: 600, color: '#09090b', letterSpacing: '-0.02em', margin: '0 0 4px' },
-    brandSub: { fontSize: 13, color: '#71717a', margin: 0 },
-    card: { background: '#ffffff', border: '1px solid #e4e4e7', borderRadius: 14, padding: '22px 22px 20px', marginBottom: 10 },
-    fieldLabel: { display: 'block', fontSize: 11, fontWeight: 600, color: '#52525b', letterSpacing: '0.07em', textTransform: 'uppercase', marginBottom: 8 },
-    form: { display: 'flex', flexDirection: 'column', gap: 10 },
-    inputWrap: { position: 'relative' },
-    inputIcon: { position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', color: '#a1a1aa', pointerEvents: 'none', display: 'flex' },
-    input: { width: '100%', padding: '10px 14px 10px 36px', fontSize: 15, fontFamily: '"Geist Mono", monospace', letterSpacing: '0.04em', border: '1px solid #d4d4d8', borderRadius: 9, boxSizing: 'border-box', outline: 'none', color: '#09090b', background: '#fafafa', transition: 'border-color 0.15s, box-shadow 0.15s' },
-    alertBase: { padding: '11px 14px', borderRadius: 10, fontSize: 13, display: 'flex', alignItems: 'flex-start', gap: 9, marginBottom: 10 },
-    alertError: { background: '#fef2f2', border: '1px solid #fecaca', color: '#991b1b' },
-    alertWarn: { background: '#fffbeb', border: '1px solid #fcd34d', color: '#92400e' },
-    resultCard: (activo) => ({ background: '#ffffff', border: `1px solid ${activo ? '#bbf7d0' : '#fecaca'}`, borderRadius: 14, overflow: 'hidden', marginBottom: 10 }),
-    resultHeader: (activo) => ({ background: activo ? '#f0fdf4' : '#fef2f2', padding: '13px 18px', display: 'flex', alignItems: 'center', gap: 10, borderBottom: `1px solid ${activo ? '#bbf7d0' : '#fecaca'}` }),
-    statusDot: (activo) => ({ width: 8, height: 8, borderRadius: '50%', background: activo ? '#16a34a' : '#dc2626', boxShadow: activo ? '0 0 0 3px rgba(22,163,74,0.18)' : '0 0 0 3px rgba(220,38,38,0.18)', flexShrink: 0 }),
-    statusLabel: (activo) => ({ fontSize: 13, fontWeight: 600, color: activo ? '#166534' : '#991b1b', margin: 0 }),
-    statusSub: (activo) => ({ fontSize: 11, color: activo ? '#16a34a' : '#dc2626', margin: '2px 0 0' }),
-    badge: (activo) => ({ marginLeft: 'auto', padding: '3px 10px', borderRadius: 20, background: activo ? '#dcfce7' : '#fee2e2', fontSize: 11, fontWeight: 600, color: activo ? '#166534' : '#991b1b', border: `1px solid ${activo ? '#86efac' : '#fca5a5'}` }),
-    resultBody: { padding: '18px 18px 14px' },
-    memberInfo: { display: 'flex', alignItems: 'center', gap: 12, marginBottom: 14 },
-    avatar: { width: 42, height: 42, borderRadius: '50%', background: '#fef2f2', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 14, fontWeight: 600, color: '#be1522', border: '1px solid #fecaca' },
-    memberName: { fontSize: 15, fontWeight: 600, color: '#09090b', margin: 0 },
-    memberCC: { fontSize: 12, color: '#71717a', fontFamily: '"Geist Mono", monospace', margin: '2px 0 0' },
-    vigenciaRow: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '9px 13px', background: '#f4f4f5', borderRadius: 8, border: '1px solid #e4e4e7' },
-    vigenciaKey: { fontSize: 12, color: '#71717a', display: 'flex', alignItems: 'center', gap: 6 },
-    vigenciaVal: { fontSize: 13, fontWeight: 500, color: '#09090b' },
-    footer: { textAlign: 'center', fontSize: 12, color: '#a1a1aa', marginTop: 24, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8 },
-    contactLink: { color: '#52525b', fontWeight: 600, textDecoration: 'none', display: 'flex', alignItems: 'center', gap: 5 }
-  }
+  const dias = resultado?.dias_restantes ?? null
+  const vencida = !activo && dias !== null && dias <= 0
+  const porVencer = activo && dias !== null && dias <= 30
+  const mostrarRenovacion = resultado && (!activo || porVencer) && new Date() < FIN_PROMOCION
 
   return (
-    <main style={styles.page}>
-      <div style={styles.wrapper}>
-        <div style={styles.brand}>
-          <div style={styles.logoWrap}>
-            <img src="/logo_black.png" alt="Logo ASEDUIS" style={styles.logoImg} onError={(e) => { e.target.style.display = 'none'; e.target.parentNode.innerHTML = '<div style="background:#fef2f2;border:1px solid #fee2e2;border-radius:14px;padding:12px 24px;color:#be1522;font-weight:700;font-size:18px;">ASEDUIS</div>' }} />
-          </div>
-          <h1 style={styles.brandTitle}>ASEDUIS Bucaramanga</h1>
-          <p style={styles.brandSub}>Portal de consulta de afiliación</p>
-        </div>
+    <main className="pg">
+      <style dangerouslySetInnerHTML={{ __html: css }} />
 
-        <div style={styles.card}>
-          <label style={styles.fieldLabel}>Número de cédula</label>
-          <form onSubmit={consultar} style={styles.form}>
-            <div style={styles.inputWrap}>
-              <span style={styles.inputIcon}><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg></span>
-              <input type="text" placeholder="Ej: 1098765432" value={cedula} onChange={e => setCedula(e.target.value.replace(/\D/g, ''))} onFocus={e => { e.target.style.borderColor = '#be1522'; e.target.style.boxShadow = '0 0 0 3px rgba(190,21,34,0.08)'; e.target.style.background = '#fff' }} onBlur={e => { e.target.style.borderColor = '#d4d4d8'; e.target.style.boxShadow = 'none'; e.target.style.background = '#fafafa' }} maxLength={12} style={styles.input} />
-            </div>
-            <button type="submit" disabled={cargando || !cedula} style={{ width: '100%', padding: '11px', fontSize: 14, fontWeight: 500, background: cargando || !cedula ? '#f4f4f5' : '#be1522', color: cargando || !cedula ? '#a1a1aa' : '#fff', border: cargando || !cedula ? '1px solid #e4e4e7' : '1px solid transparent', borderRadius: 9, cursor: cargando || !cedula ? 'not-allowed' : 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7, transition: 'background 0.15s' }}>
-              {cargando ? <><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" style={{ animation: 'spin 1s linear infinite' }}><path d="M21 12a9 9 0 11-6.219-8.56"/></svg> Consultando...</> : <><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg> Consultar estado</>}
+      <div className="contenido">
+        <section className="tarjeta principal">
+          <div className="logo">
+            <img src="/logo_black.png" alt="ASEDUIS Bucaramanga, Asociación de Egresados de la UIS" />
+          </div>
+
+          <div className="encabezado">
+            <h1>Consulta tu afiliación</h1>
+            <p>Ingresa tu cédula para ver el estado de tu membresía</p>
+          </div>
+
+          <form onSubmit={consultar}>
+            <label className="etiqueta" htmlFor="cedula">Número de cédula</label>
+            <input
+              id="cedula"
+              className="campo"
+              type="text"
+              inputMode="numeric"
+              autoComplete="off"
+              placeholder="Ej: 1098765432"
+              maxLength={12}
+              value={cedula}
+              onChange={e => setCedula(e.target.value.replace(/\D/g, ''))}
+            />
+            <button className="boton" type="submit" disabled={cargando || !cedula}>
+              {cargando && (
+                <svg className="giro" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true"><path d="M21 12a9 9 0 11-6.219-8.56" /></svg>
+              )}
+              {cargando ? 'Consultando...' : 'Consultar estado'}
             </button>
           </form>
+        </section>
+
+        <div aria-live="polite">
+          {error && <div className="error">{error}</div>}
+
+          {resultado && (
+            <section className="tarjeta resultado">
+              <div className="resultado-top">
+                <div>
+                  <h2>{resultado.nombre_completo}</h2>
+                  <p className="cedula">C.C. {resultado.cedula}</p>
+                </div>
+                <span className={`estado ${activo ? 'si' : 'no'}`}>{activo ? 'Activo' : 'Inactivo'}</span>
+              </div>
+
+              {resultado.vigente_hasta && (
+                <div className="vigencia">
+                  <span>{vencida ? 'Venció el' : 'Vigente hasta'}</span>
+                  <strong>{resultado.vigente_hasta}</strong>
+                </div>
+              )}
+
+              {mostrarRenovacion && (
+                <div className="renovar">
+                  <h3>Renueva a un precio especial</h3>
+                  <p>Renueva tu membresía con ASEDUIS antes del <strong>31 de diciembre</strong>. ¡Aprovecha antes de que cambie el precio!</p>
+                  <a className="boton" href={URL_RENOVACION} target="_blank" rel="noopener noreferrer">Presiona acá</a>
+                </div>
+              )}
+            </section>
+          )}
         </div>
-
-        {error && <div style={{ ...styles.alertBase, ...styles.alertError }}>{error}</div>}
-
-        {resultado && (
-          <div style={styles.resultCard(activo)}>
-            <div style={styles.resultHeader(activo)}>
-              <div style={styles.statusDot(activo)} />
-              <div><p style={styles.statusLabel(activo)}>{activo ? 'Afiliación activa' : 'Afiliación inactiva'}</p><p style={styles.statusSub(activo)}>{activo ? 'Al día con ASEDUIS' : 'Sin afiliación vigente'}</p></div>
-              <div style={styles.badge(activo)}>{activo ? 'Activo' : 'Inactivo'}</div>
-            </div>
-            <div style={styles.resultBody}>
-              <div style={styles.memberInfo}><div style={styles.avatar}>{resultado.nombre_completo?.split(' ').slice(0, 2).map(n => n[0]).join('').toUpperCase()}</div><div><p style={styles.memberName}>{resultado.nombre_completo}</p><p style={styles.memberCC}>C.C. {resultado.cedula}</p></div></div>
-              {resultado.vigente_hasta && <div style={styles.vigenciaRow}><div style={styles.vigenciaKey}><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#71717a" strokeWidth="2" strokeLinecap="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg> Vigente hasta</div><span style={styles.vigenciaVal}>{resultado.vigente_hasta}</span></div>}
-            </div>
-          </div>
-        )}
-
-        <footer style={styles.footer}>
-          <a href="https://wa.me/573242606004" target="_blank" rel="noopener noreferrer" style={styles.contactLink}>
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#a1a1aa" strokeWidth="2" strokeLinecap="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07A19.5 19.5 0 0 1 4.15 13a19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 3.07 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L7.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 21 17z"/></svg>
-            ¿Inconvenientes? Contacta al 324 260 6004
-          </a>
-          <span>Copyright © 2026 • Diseñado y Desarrollado por Alejandro Sierra</span>
-        </footer>
       </div>
-      <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
+
+      <footer className="pie">
+        <div>¿Inconvenientes? <a href="https://wa.me/573242606004" target="_blank" rel="noopener noreferrer">Escríbenos al 324 260 6004</a></div>
+        <div>© 2026 ASEDUIS · Diseñado y desarrollado por Alejandro Sierra</div>
+      </footer>
     </main>
   )
 }

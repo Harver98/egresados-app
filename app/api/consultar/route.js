@@ -40,5 +40,6 @@ export async function GET(request) {
     estado: estadoReal,
     vigente_hasta: vencimiento ? vencimiento.toLocaleDateString('es-CO') : null,
     alerta_vencimiento: alertaVencimiento,
+    dias_restantes: diasRestantes,
   })
 }
