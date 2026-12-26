@@ -1,8 +1,28 @@
 'use client'
 import { useState } from 'react'
 
-const URL_RENOVACION = 'https://www.aseduis.com/store/product/anualidad-especial/'
+const URL_RENOVACION = 'https://www.aseduis.com/store/product/anualidad-anticipada/'
 const FIN_PROMOCION = new Date('2027-01-01T00:00:00-05:00')
+// Quien vence desde el 1 de diciembre de 2027 ya renovó (los meses van de 0 a 11)
+const RENOVADO_DESDE = new Date(2027, 11, 1)
+
+const formatoLargo = (f) => f.toLocaleDateString('es-CO', { day: 'numeric', month: 'long', year: 'numeric' })
+
+// Convierte "12/1/2027" en fecha
+function leerFecha(texto) {
+  if (!texto) return null
+  const [dia, mes, anio] = texto.split('/').map(Number)
+  return new Date(anio, mes - 1, dia)
+}
+
+// Si la membresía sigue vigente, el año se suma a su vencimiento; si ya venció, cuenta desde hoy
+function calcularRenovacion(resultado) {
+  const vigente = Boolean(resultado.vigente_hasta) && resultado.dias_restantes > 0
+  const base = vigente ? leerFecha(resultado.vigente_hasta) : new Date()
+  const nueva = new Date(base)
+  nueva.setFullYear(nueva.getFullYear() + 1)
+  return { vigente, actual: formatoLargo(base), nueva: formatoLargo(nueva) }
+}
 
 const css = `
   body { margin: 0; }
@@ -36,9 +56,18 @@ const css = `
   .estado.no { color: #991b1b; background: #fee2e2; }
   .vigencia { display: flex; justify-content: space-between; gap: 16px; margin-top: 18px; padding-top: 16px; font-size: 14px; border-top: 1px solid #ececee; }
   .vigencia span { color: #63636b; }
-  .renovar { margin-top: 20px; padding: 18px; background: #fffaf0; border: 1px solid #f5dfae; border-radius: 12px; }
-  .renovar h3 { margin: 0; font-size: 15px; font-weight: 700; color: #713f12; }
-  .renovar p { margin: 6px 0 14px; font-size: 14px; line-height: 1.5; color: #713f12; }
+  .renovar { margin-top: 20px; padding: 20px; background: #fffaf9; border: 1px solid #f3c9cc; border-radius: 12px; }
+  .renovar h3 { margin: 0; font-size: 14px; font-weight: 700; color: #be1522; }
+  .renovar .lema { margin-top: 4px; font-size: 18px; line-height: 1.35; font-weight: 700; letter-spacing: -.01em; }
+  .precios { display: flex; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; gap: 10px 16px; margin-top: 16px; }
+  .precios small { display: block; font-size: 13px; color: #63636b; }
+  .precios del { font-size: 17px; color: #63636b; }
+  .precios .oferta { font-size: 30px; line-height: 1.15; font-weight: 800; letter-spacing: -.02em; color: #be1522; }
+  .ahorro { padding: 5px 12px; font-size: 13px; font-weight: 700; color: #166534; background: #dcfce7; border-radius: 999px; }
+  .nueva { margin-top: 16px; padding: 14px 16px; font-size: 14px; line-height: 1.5; background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 10px; color: #166534; }
+  .nueva strong { display: block; font-size: 17px; }
+  .renovar .texto { margin: 16px 0; font-size: 14px; line-height: 1.5; color: #3f3f46; }
+  .renovar .nota { margin-top: 14px; font-size: 13px; line-height: 1.5; color: #63636b; }
   .pie { margin-top: 32px; text-align: center; font-size: 13px; line-height: 1.6; color: #6b6b74; }
   .pie a { color: #3f3f46; font-weight: 600; text-decoration: none; }
   .pie a:hover { color: #be1522; text-decoration: underline; }
@@ -75,8 +104,10 @@ export default function ConsultaPage() {
   const activo = resultado?.estado === 'Activo'
   const dias = resultado?.dias_restantes ?? null
   const vencida = !activo && dias !== null && dias <= 0
-  const porVencer = activo && dias !== null && dias <= 30
-  const mostrarRenovacion = resultado && (!activo || porVencer) && new Date() < FIN_PROMOCION
+  const vence = leerFecha(resultado?.vigente_hasta)
+  const yaRenovo = vence !== null && vence >= RENOVADO_DESDE
+  const mostrarRenovacion = resultado && !yaRenovo && new Date() < FIN_PROMOCION
+  const renovacion = mostrarRenovacion ? calcularRenovacion(resultado) : null
 
   return (
     <main className="pg">
@@ -135,11 +166,36 @@ export default function ConsultaPage() {
                 </div>
               )}
 
+              {yaRenovo && activo && (
+                <div className="nueva">Tu afiliación ya está renovada. No necesitas pagar de nuevo.</div>
+              )}
+
               {mostrarRenovacion && (
                 <div className="renovar">
-                  <h3>Renueva a un precio especial</h3>
-                  <p>Renueva tu membresía con ASEDUIS antes del <strong>31 de diciembre</strong>. ¡Aprovecha antes de que cambie el precio!</p>
-                  <a className="boton" href={URL_RENOVACION} target="_blank" rel="noopener noreferrer">Presiona acá</a>
+                  <h3>Renovación anticipada ASEDUIS</h3>
+                  <p className="lema">¡Tu afiliación 2027 al precio de 2026!</p>
+
+                  <div className="precios">
+                    <div>
+                      <small>Tarifa 2027</small>
+                      <del>$127.000</del>
+                    </div>
+                    <div>
+                      <small>Renueva por solo</small>
+                      <div className="oferta">$116.000</div>
+                    </div>
+                    <span className="ahorro">¡Ahorra $11.000!</span>
+                  </div>
+
+                  <div className="nueva">
+                    {renovacion.vigente
+                      ? <>Tu vigencia actual va hasta el {renovacion.actual}. Si renuevas, tendrás vigencia hasta el <strong>{renovacion.nueva}</strong></>
+                      : <>Si renuevas hoy, tendrás vigencia hasta el <strong>{renovacion.nueva}</strong></>}
+                  </div>
+
+                  <p className="texto"><strong>Hasta el 31 de diciembre de 2026.</strong> Renueva anticipadamente y sigue disfrutando de todos los beneficios de ser asociado ASEDUIS.</p>
+                  <a className="boton" href={URL_RENOVACION} target="_blank" rel="noopener noreferrer">Presiona acá para renovar</a>
+                  <p className="nota">Nota: El pago de la anualidad asegura la vigencia de tus beneficios y convenios comerciales durante otros 12 meses.</p>
                 </div>
               )}
             </section>

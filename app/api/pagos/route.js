@@ -1,18 +1,15 @@
 import { NextResponse } from 'next/server'
 import { supabaseAdmin } from '@/lib/supabaseAdmin'
+import { exigirAdmin } from '@/lib/auth'
 
 export async function POST(request) {
   try {
+    const noAutorizado = await exigirAdmin(request)
+    if (noAutorizado) return noAutorizado
+
     const body = await request.json()
 
-    const { egresado_id, monto, observaciones, email, dias } = body
-
-    console.log("BODY:", body)
-
-    // 🔐 Validación admin
-    if (email !== process.env.ADMIN_EMAIL) {
-      return NextResponse.json({ error: 'No autorizado.' }, { status: 401 })
-    }
+    const { egresado_id, monto, observaciones, dias } = body
 
     if (!egresado_id) {
       return NextResponse.json(
@@ -36,7 +33,10 @@ export async function POST(request) {
     }
 
     // 🧠 2. Calcular nueva fecha
-    const diasSumar = dias || 365
+    const diasSumar = dias ?? 365
+    if (!Number.isInteger(diasSumar) || diasSumar < 1 || diasSumar > 3650) {
+      return NextResponse.json({ error: 'Los días deben estar entre 1 y 3650.' }, { status: 400 })
+    }
 
     let fechaBase = egresado.fecha_vencimiento
       ? new Date(egresado.fecha_vencimiento)

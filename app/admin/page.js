@@ -176,12 +176,14 @@ function ModalRenovar({ egresado, email, onCerrar, onListo }) {
   const [ocupado, setOcupado] = useState(false)
 
   const base = baseRenovacion(egresado)
-  let dias = 365
+  const unAnio = new Date(base)
+  unAnio.setFullYear(unAnio.getFullYear() + 1)
+  let dias = Math.round((unAnio - base) / DIA)
   if (modo === 'dias') dias = parseInt(diasTexto, 10) || 0
   if (modo === 'pago') {
     const fin = aFecha(fechaPago)
     if (fin) {
-      fin.setDate(fin.getDate() + 365)
+      fin.setFullYear(fin.getFullYear() + 1)
       dias = Math.round((fin - new Date(base.getFullYear(), base.getMonth(), base.getDate())) / DIA)
     } else dias = 0
   }
