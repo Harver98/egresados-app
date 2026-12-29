@@ -68,19 +68,109 @@ const css = `
   .nueva strong { display: block; font-size: 17px; }
   .renovar .texto { margin: 16px 0; font-size: 14px; line-height: 1.5; color: #3f3f46; }
   .renovar .nota { margin-top: 14px; font-size: 13px; line-height: 1.5; color: #63636b; }
+  .invitacion { margin-top: 16px; padding: 28px 32px 32px; border-top: 4px solid #be1522; }
+  .invitacion h2 { font-size: 20px; line-height: 1.35; font-weight: 700; letter-spacing: -.01em; }
+  .invitacion > p { margin-top: 8px; font-size: 14px; line-height: 1.55; color: #52525b; }
+  .invitacion form { margin-top: 22px; }
+  .invitacion .campo { margin-bottom: 16px; }
+  .invitacion .boton { margin-top: 4px; }
+  .invitacion .revisar { margin: 0 0 16px; padding: 12px 14px; font-size: 14px; line-height: 1.5; color: #713f12; background: #fffaf0; border: 1px solid #f5dfae; border-radius: 10px; }
   .pie { margin-top: 32px; text-align: center; font-size: 13px; line-height: 1.6; color: #6b6b74; }
   .pie a { color: #3f3f46; font-weight: 600; text-decoration: none; }
   .pie a:hover { color: #be1522; text-decoration: underline; }
   .giro { animation: giro 1s linear infinite; }
   @keyframes giro { to { transform: rotate(360deg); } }
-  @media (max-width: 480px) { .pg { padding-top: 20px; } .principal { padding: 24px 20px; } .resultado { padding: 20px; } }
+  @media (max-width: 480px) { .pg { padding-top: 20px; } .principal { padding: 24px 20px; } .resultado { padding: 20px; } .invitacion { padding: 24px 20px; } }
   @media (prefers-reduced-motion: reduce) { .giro { animation-duration: 3s; } }
 `
+
+// Se muestra cuando la cédula no está registrada. Solo guarda una solicitud de contacto.
+function SolicitudRenovacion({ cedulaInicial, yaSolicitada }) {
+  const [datos, setDatos] = useState({ nombre_completo: '', cedula: cedulaInicial, telefono: '', email: '' })
+  const [aviso, setAviso] = useState('')
+  const [enviando, setEnviando] = useState(false)
+  const [enviado, setEnviado] = useState(false)
+  const [enProceso, setEnProceso] = useState(yaSolicitada)
+
+  const enviar = async (e) => {
+    e.preventDefault()
+    if (datos.nombre_completo.trim().length < 3) return setAviso('Escribe tu nombre completo.')
+    if (!/^\d{6,12}$/.test(datos.cedula)) return setAviso('La cédula debe tener entre 6 y 12 números.')
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(datos.email.trim())) return setAviso('Revisa tu correo electrónico. Ejemplo: nombre@correo.com')
+    if (!/^\+?\d{7,15}$/.test(datos.telefono.replace(/\s/g, ''))) return setAviso('Revisa tu número de teléfono. Ejemplo: 300 123 4567')
+
+    setAviso('')
+    setEnviando(true)
+    try {
+      const res = await fetch('/api/solicitudes', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(datos),
+      })
+      const data = await res.json()
+      if (res.ok && data.en_proceso) setEnProceso(true)
+      else if (res.ok) setEnviado(true)
+      else setAviso(data.error)
+    } catch {
+      setAviso('No pudimos enviar tus datos. Intenta de nuevo en unos minutos.')
+    } finally {
+      setEnviando(false)
+    }
+  }
+
+  if (enProceso) return (
+    <section className="tarjeta invitacion" role="status">
+      <h2>Tu solicitud está en proceso.</h2>
+      <p>Ya recibimos tus datos. Pronto nos comunicaremos contigo para ayudarte a renovar tu afiliación a ASEDUIS.</p>
+    </section>
+  )
+
+  if (enviado) return (
+    <section className="tarjeta invitacion" role="status">
+      <h2>¡Gracias por contactarnos!</h2>
+      <p>Hemos recibido tus datos. Pronto nos comunicaremos contigo para ayudarte a renovar tu afiliación a ASEDUIS.</p>
+    </section>
+  )
+
+  return (
+    <section className="tarjeta invitacion">
+      <div role="status">
+        <h2>Parece que llevas mucho tiempo sin renovar tu afiliación.</h2>
+      </div>
+      <p>Déjanos los siguientes datos y te responderemos pronto para ayudarte con el proceso de renovación de tu afiliación a ASEDUIS.</p>
+
+      <form onSubmit={enviar} noValidate>
+        <label className="etiqueta" htmlFor="sol-nombre">Nombre completo</label>
+        <input id="sol-nombre" className="campo" type="text" autoComplete="name" maxLength={200} required
+          value={datos.nombre_completo} onChange={e => setDatos({ ...datos, nombre_completo: e.target.value })} />
+
+        <label className="etiqueta" htmlFor="sol-cedula">Cédula de ciudadanía (CC)</label>
+        <input id="sol-cedula" className="campo" type="text" inputMode="numeric" autoComplete="off" maxLength={12} required
+          value={datos.cedula} onChange={e => setDatos({ ...datos, cedula: e.target.value.replace(/\D/g, '') })} />
+
+        <label className="etiqueta" htmlFor="sol-email">Correo electrónico</label>
+        <input id="sol-email" className="campo" type="email" autoComplete="email" maxLength={200} placeholder="nombre@correo.com" required
+          value={datos.email} onChange={e => setDatos({ ...datos, email: e.target.value })} />
+
+        <label className="etiqueta" htmlFor="sol-telefono">Número de teléfono</label>
+        <input id="sol-telefono" className="campo" type="tel" autoComplete="tel" maxLength={20} placeholder="300 123 4567" required
+          value={datos.telefono} onChange={e => setDatos({ ...datos, telefono: e.target.value.replace(/[^\d+ ]/g, '') })} />
+
+        {aviso && <div className="revisar" role="alert">{aviso}</div>}
+
+        <button className="boton" type="submit" disabled={enviando}>
+          {enviando ? 'Enviando...' : 'Solicitar información para renovar'}
+        </button>
+      </form>
+    </section>
+  )
+}
 
 export default function ConsultaPage() {
   const [cedula, setCedula] = useState('')
   const [resultado, setResultado] = useState(null)
   const [error, setError] = useState('')
+  const [noRegistrada, setNoRegistrada] = useState(null)
   const [cargando, setCargando] = useState(false)
 
   const consultar = async (e) => {
@@ -88,11 +178,17 @@ export default function ConsultaPage() {
     setCargando(true)
     setError('')
     setResultado(null)
+    setNoRegistrada(null)
 
     try {
       const res = await fetch(`/api/consultar?cedula=${cedula}`)
       const data = await res.json()
-      if (!res.ok) setError(data.error)
+      if (res.status === 404) {
+        // Si no se puede comprobar, se muestra el formulario normalmente
+        const solicitud = await fetch(`/api/solicitudes/estado?cedula=${cedula}`).then(r => r.json()).catch(() => ({}))
+        setNoRegistrada({ cedula, yaSolicitada: solicitud.en_proceso === true })
+      }
+      else if (!res.ok) setError(data.error)
       else setResultado(data)
     } catch {
       setError('No pudimos realizar la consulta. Intenta de nuevo.')
@@ -201,6 +297,8 @@ export default function ConsultaPage() {
             </section>
           )}
         </div>
+
+        {noRegistrada && <SolicitudRenovacion cedulaInicial={noRegistrada.cedula} yaSolicitada={noRegistrada.yaSolicitada} />}
       </div>
 
       <footer className="pie">

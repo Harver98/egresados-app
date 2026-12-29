@@ -326,6 +326,103 @@ function ModalImportar({ egresados, onCerrar, onCambio }) {
   )
 }
 
+// Celular colombiano o número con indicativo → WhatsApp; los demás → llamada
+function enlaceTelefono(t) {
+  if (/^3\d{9}$/.test(t)) return `https://wa.me/57${t}`
+  return t.startsWith('+') ? `https://wa.me/${t.slice(1)}` : `tel:${t}`
+}
+
+function ModalDepurar({ solicitudes, onCerrar, onListo }) {
+  const [error, setError] = useState('')
+  const [ocupado, setOcupado] = useState(false)
+  const una = solicitudes.length === 1
+
+  const eliminar = async () => {
+    setOcupado(true)
+    setError('')
+    try {
+      const ids = solicitudes.map(s => s.id)
+      for (let i = 0; i < ids.length; i += 100) await api('/api/solicitudes', 'DELETE', { ids: ids.slice(i, i + 100) })
+      onListo(una ? 'Solicitud eliminada.' : `${ids.length} solicitudes eliminadas.`)
+    } catch (err) {
+      setError(err.message)
+      setOcupado(false)
+    }
+  }
+
+  return (
+    <Modal titulo={una ? 'Eliminar solicitud' : 'Depurar solicitudes'} onCerrar={onCerrar}>
+      <p>{una
+        ? <>¿Eliminar la solicitud de <strong>{solicitudes[0].nombre_completo}</strong>?</>
+        : <>¿Eliminar las <strong>{solicitudes.length}</strong> solicitudes ya contactadas? Las pendientes se conservan.</>} No se puede deshacer.</p>
+      <p className="ayuda despues">Esto no afecta a los egresados registrados.</p>
+      {error && <p className="aviso mal" role="alert">{error}</p>}
+      <div className="modal-pie">
+        <button className="btn" onClick={onCerrar}>Cancelar</button>
+        <button className="btn rojo" disabled={ocupado} onClick={eliminar}>{ocupado ? 'Eliminando...' : 'Sí, eliminar'}</button>
+      </div>
+    </Modal>
+  )
+}
+
+function Solicitudes({ solicitudes, cargando, error, onRecargar, onAviso }) {
+  const [ocupada, setOcupada] = useState(null)
+  const [depurar, setDepurar] = useState(null)
+  const contactadas = solicitudes.filter(s => s.estado === 'contactado')
+  const ordenadas = [...solicitudes].sort((a, b) => (a.estado === 'contactado') - (b.estado === 'contactado'))
+
+  const cambiar = async (s) => {
+    const contactar = s.estado === 'pendiente'
+    setOcupada(s.id)
+    try {
+      await api('/api/solicitudes', 'PATCH', { id: s.id, estado: contactar ? 'contactado' : 'pendiente' })
+      await onRecargar()
+      onAviso(contactar ? `${s.nombre_completo} quedó como contactado.` : `${s.nombre_completo} volvió a pendientes.`)
+    } catch (err) {
+      onAviso(err.message)
+    } finally {
+      setOcupada(null)
+    }
+  }
+
+  return (
+    <>
+      <div className="intro">
+        <p className="ayuda">Personas que no aparecieron en la consulta y pidieron ayuda para renovar. Estar aquí no las registra como egresados.</p>
+        {contactadas.length > 0 && <button className="btn" onClick={() => setDepurar(contactadas)}>Depurar contactados ({contactadas.length})</button>}
+      </div>
+      {error && <p className="aviso mal" role="alert">No se pudieron cargar las solicitudes: {error} <button className="enlace" onClick={onRecargar}>Reintentar</button></p>}
+      <div className="tabla solicitudes">
+        <table>
+          <thead><tr><th>Persona</th><th>Contacto</th><th>Estado</th><th>Recibida</th><th><span className="oculto">Acciones</span></th></tr></thead>
+          <tbody>
+            {ordenadas.map(s => (
+              <tr key={s.id}>
+                <td><strong>{s.nombre_completo}</strong><small>C.C. {s.cedula}</small></td>
+                <td>
+                  {s.telefono && <a className="enlace" href={enlaceTelefono(s.telefono)} target="_blank" rel="noopener noreferrer">{s.telefono}</a>}
+                  <small><a className="enlace" href={`mailto:${s.email}`}>{s.email}</a></small>
+                </td>
+                <td><span className={`estado ${s.estado === 'pendiente' ? 'proximo' : 'activo'}`}>{s.estado === 'pendiente' ? 'Pendiente' : 'Contactado'}</span></td>
+                <td>{formato(new Date(s.created_at))}<small>{new Date(s.created_at).toLocaleTimeString('es-CO', { hour: 'numeric', minute: '2-digit' })}</small></td>
+                <td className="botones">
+                  <button className={`btn ${s.estado === 'pendiente' ? 'borde' : ''}`} disabled={ocupada === s.id} onClick={() => cambiar(s)}>
+                    {s.estado === 'pendiente' ? 'Marcar contactado' : 'Volver a pendiente'}
+                  </button>
+                  <button className="btn" onClick={() => setDepurar([s])} aria-label={`Eliminar solicitud de ${s.nombre_completo}`}>Eliminar</button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {!solicitudes.length && !error && <p className="vacio">{cargando ? 'Cargando solicitudes...' : 'Todavía no hay solicitudes.'}</p>}
+      </div>
+      {depurar && <ModalDepurar solicitudes={depurar} onCerrar={() => setDepurar(null)}
+        onListo={mensaje => { setDepurar(null); onAviso(mensaje); onRecargar() }} />}
+    </>
+  )
+}
+
 // ---------- Página ----------
 export default function AdminPage() {
   const [session, setSession] = useState(null)
@@ -342,6 +439,10 @@ export default function AdminPage() {
   const [visibles, setVisibles] = useState(POR_PAGINA)
   const [modal, setModal] = useState(null)
   const [aviso, setAviso] = useState('')
+  const [pestana, setPestana] = useState('egresados')
+  const [solicitudes, setSolicitudes] = useState([])
+  const [cargandoSol, setCargandoSol] = useState(true)
+  const [errorSol, setErrorSol] = useState('')
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => { setSession(data.session); setListo(true) })
@@ -356,8 +457,15 @@ export default function AdminPage() {
     finally { setCargando(false) }
   }, [])
 
+  const cargarSolicitudes = useCallback(async () => {
+    setErrorSol('')
+    try { setSolicitudes(await api('/api/solicitudes')) }
+    catch (err) { setErrorSol(err.message) }
+    finally { setCargandoSol(false) }
+  }, [])
+
   const usuario = session?.user?.id
-  useEffect(() => { if (usuario) cargar() }, [usuario, cargar])
+  useEffect(() => { if (usuario) { cargar(); cargarSolicitudes() } }, [usuario, cargar, cargarSolicitudes])
 
   useEffect(() => {
     if (!aviso) return
@@ -411,6 +519,8 @@ export default function AdminPage() {
     }
   }
 
+  const pendientes = solicitudes.filter(s => s.estado === 'pendiente').length
+
   const estilos = <style dangerouslySetInnerHTML={{ __html: css }} />
 
   if (!listo) return <main className="adm centro">{estilos}<p className="ayuda">Cargando...</p></main>
@@ -451,6 +561,16 @@ export default function AdminPage() {
           </div>
         </header>
 
+        <nav className="pestanas" aria-label="Secciones">
+          <button className={pestana === 'egresados' ? 'sel' : ''} aria-pressed={pestana === 'egresados'} onClick={() => setPestana('egresados')}>Egresados</button>
+          <button className={pestana === 'solicitudes' ? 'sel' : ''} aria-pressed={pestana === 'solicitudes'} onClick={() => { setPestana('solicitudes'); cargarSolicitudes() }}>
+            Solicitudes{pendientes > 0 && <span className="cuenta">{pendientes}<span className="oculto"> pendientes</span></span>}
+          </button>
+        </nav>
+
+        {pestana === 'solicitudes' ? (
+          <Solicitudes solicitudes={solicitudes} cargando={cargandoSol} error={errorSol} onRecargar={cargarSolicitudes} onAviso={setAviso} />
+        ) : (<>
         <div className="filtros" role="group" aria-label="Filtrar por estado">
           {FILTROS.map(f => (
             <button key={f.valor} className={`filtro ${f.valor} ${filtro === f.valor ? 'sel' : ''}`} aria-pressed={filtro === f.valor}
@@ -496,6 +616,7 @@ export default function AdminPage() {
             {visibles < filtrados.length && <button className="btn" onClick={() => setVisibles(visibles + POR_PAGINA)}>Mostrar más</button>}
           </div>
         )}
+        </>)}
       </div>
 
       <div className="toast-zona" role="status">{aviso && <div className="toast">{aviso}</div>}</div>
@@ -538,6 +659,14 @@ const css = `
   .menu > div { position: absolute; z-index: 5; right: 0; top: 46px; width: 260px; padding: 6px; background: #fff; border: 1px solid #e4e4e7; border-radius: 12px; box-shadow: 0 12px 32px rgba(0,0,0,.14); }
   .menu > div button { display: block; width: 100%; padding: 10px 12px; text-align: left; background: none; border: 0; border-radius: 8px; color: inherit; }
   .menu > div button:hover { background: #f4f4f5; }
+  .pestanas { display: flex; gap: 24px; margin-bottom: 20px; border-bottom: 1px solid #dcdce0; }
+  .pestanas button { display: flex; align-items: center; gap: 8px; min-height: 44px; margin-bottom: -1px; padding: 0 2px; font-size: 15px; font-weight: 600; color: #63636b; background: none; border: 0; border-bottom: 3px solid transparent; }
+  .pestanas button:hover { color: #18181b; }
+  .pestanas button.sel { color: #be1522; border-bottom-color: #be1522; }
+  .cuenta { min-width: 22px; padding: 1px 7px; font-size: 13px; text-align: center; color: #fff; background: #be1522; border-radius: 999px; }
+  .intro { display: flex; align-items: center; justify-content: space-between; gap: 12px 20px; flex-wrap: wrap; margin-bottom: 16px; }
+  .intro p { flex: 1 1 320px; }
+  .modal .despues { margin-top: 10px; margin-bottom: 0; }
   .filtros { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-bottom: 16px; }
   .filtro { display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; text-align: left; color: #52525b; background: #fff; border: 1px solid #e4e4e7; border-radius: 12px; }
   .filtro strong { font-size: 24px; line-height: 1.1; color: #18181b; }
@@ -610,5 +739,9 @@ const css = `
     .tabla td { padding: 0; border: 0; }
     .tabla td:nth-child(2) { justify-self: end; }
     .botones { align-self: end; }
+    .solicitudes td:nth-child(2) { grid-column: 1 / -1; grid-row: 2; justify-self: start; }
+    .solicitudes td:nth-child(3) { grid-column: 2; grid-row: 1; justify-self: end; }
+    .solicitudes td:nth-child(4), .solicitudes td:nth-child(5) { grid-column: 1 / -1; text-align: left; }
+    .solicitudes .botones .btn { margin: 0 6px 0 0; }
   }
 `
