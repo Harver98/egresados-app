@@ -368,8 +368,34 @@ function ModalDepurar({ solicitudes, onCerrar, onListo }) {
 function Solicitudes({ solicitudes, cargando, error, onRecargar, onAviso }) {
   const [ocupada, setOcupada] = useState(null)
   const [depurar, setDepurar] = useState(null)
+  const [exportando, setExportando] = useState(false)
   const contactadas = solicitudes.filter(s => s.estado === 'contactado')
   const ordenadas = [...solicitudes].sort((a, b) => (a.estado === 'contactado') - (b.estado === 'contactado'))
+
+  // Descarga la lista más reciente, cada solicitud con su estado actual
+  const exportar = async () => {
+    setExportando(true)
+    try {
+      const datos = await api('/api/solicitudes')
+      if (!datos.length) return onAviso('No hay solicitudes para exportar.')
+      datos.sort((a, b) => (a.estado === 'contactado') - (b.estado === 'contactado'))
+      guardarExcel([{
+        nombre: 'Solicitudes',
+        filas: datos.map(s => ({
+          'Nombre completo': s.nombre_completo,
+          'Cédula': s.cedula,
+          'Teléfono': s.telefono || '',
+          'Correo electrónico': s.email,
+          'Estado': s.estado === 'pendiente' ? 'Pendiente' : 'Contactado',
+          'Fecha de solicitud': new Date(s.created_at).toLocaleString('es-CO', { dateStyle: 'short', timeStyle: 'short' }),
+        })),
+      }], `solicitudes_renovacion_${hoyISO()}.xlsx`)
+    } catch (err) {
+      onAviso(err.message)
+    } finally {
+      setExportando(false)
+    }
+  }
 
   const cambiar = async (s) => {
     const contactar = s.estado === 'pendiente'
@@ -389,7 +415,10 @@ function Solicitudes({ solicitudes, cargando, error, onRecargar, onAviso }) {
     <>
       <div className="intro">
         <p className="ayuda">Personas que no aparecieron en la consulta y pidieron ayuda para renovar. Estar aquí no las registra como egresados.</p>
-        {contactadas.length > 0 && <button className="btn" onClick={() => setDepurar(contactadas)}>Depurar contactados ({contactadas.length})</button>}
+        <div className="acciones">
+          {solicitudes.length > 0 && <button className="btn" disabled={exportando} onClick={exportar}>{exportando ? 'Exportando...' : 'Exportar solicitudes'}</button>}
+          {contactadas.length > 0 && <button className="btn" onClick={() => setDepurar(contactadas)}>Depurar contactados ({contactadas.length})</button>}
+        </div>
       </div>
       {error && <p className="aviso mal" role="alert">No se pudieron cargar las solicitudes: {error} <button className="enlace" onClick={onRecargar}>Reintentar</button></p>}
       <div className="tabla solicitudes">
