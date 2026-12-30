@@ -370,7 +370,16 @@ function Solicitudes({ solicitudes, cargando, error, onRecargar, onAviso }) {
   const [depurar, setDepurar] = useState(null)
   const [exportando, setExportando] = useState(false)
   const contactadas = solicitudes.filter(s => s.estado === 'contactado')
-  const ordenadas = [...solicitudes].sort((a, b) => (a.estado === 'contactado') - (b.estado === 'contactado'))
+  const [busqueda, setBusqueda] = useState('')
+  const [filtro, setFiltro] = useState('todas')
+
+  const q = sinTildes(busqueda)
+  const numero = q.replace(/[\s().-]/g, '')
+  const visibles = solicitudes
+    .filter(s => filtro === 'todas' || s.estado === filtro)
+    .filter(s => !q || sinTildes(s.nombre_completo).includes(q) || sinTildes(s.email).includes(q) ||
+      (/^\+?\d+$/.test(numero) && (s.cedula.includes(numero) || (s.telefono ?? '').includes(numero))))
+    .sort((a, b) => (a.estado === 'contactado') - (b.estado === 'contactado'))
 
   // Descarga la lista más reciente, cada solicitud con su estado actual
   const exportar = async () => {
@@ -420,12 +429,25 @@ function Solicitudes({ solicitudes, cargando, error, onRecargar, onAviso }) {
           {contactadas.length > 0 && <button className="btn" onClick={() => setDepurar(contactadas)}>Depurar contactados ({contactadas.length})</button>}
         </div>
       </div>
+      <div className="filtros tres" role="group" aria-label="Filtrar solicitudes por estado">
+        {[
+          { valor: 'todas', label: 'Todas', total: solicitudes.length },
+          { valor: 'pendiente', label: 'Pendientes', total: solicitudes.length - contactadas.length },
+          { valor: 'contactado', label: 'Contactados', total: contactadas.length },
+        ].map(f => (
+          <button key={f.valor} className={`filtro ${f.valor === 'todas' ? 'todos' : ''} ${filtro === f.valor ? 'sel' : ''}`} aria-pressed={filtro === f.valor} onClick={() => setFiltro(f.valor)}>
+            <span>{f.label}</span><strong>{cargando ? '–' : f.total}</strong>
+          </button>
+        ))}
+      </div>
+      <input className="campo buscar" type="search" aria-label="Buscar solicitud" placeholder="Buscar por nombre, cédula, teléfono o correo"
+        value={busqueda} onChange={e => setBusqueda(e.target.value)} />
       {error && <p className="aviso mal" role="alert">No se pudieron cargar las solicitudes: {error} <button className="enlace" onClick={onRecargar}>Reintentar</button></p>}
       <div className="tabla solicitudes">
         <table>
           <thead><tr><th>Persona</th><th>Contacto</th><th>Estado</th><th>Recibida</th><th><span className="oculto">Acciones</span></th></tr></thead>
           <tbody>
-            {ordenadas.map(s => (
+            {visibles.map(s => (
               <tr key={s.id}>
                 <td><strong>{s.nombre_completo}</strong><small>C.C. {s.cedula}</small></td>
                 <td>
@@ -444,7 +466,9 @@ function Solicitudes({ solicitudes, cargando, error, onRecargar, onAviso }) {
             ))}
           </tbody>
         </table>
-        {!solicitudes.length && !error && <p className="vacio">{cargando ? 'Cargando solicitudes...' : 'Todavía no hay solicitudes.'}</p>}
+        {!visibles.length && !error && (
+          <p className="vacio">{cargando ? 'Cargando solicitudes...' : !solicitudes.length ? 'Todavía no hay solicitudes.' : busqueda ? `Sin resultados para "${busqueda}".` : 'No hay solicitudes en este grupo.'}</p>
+        )}
       </div>
       {depurar && <ModalDepurar solicitudes={depurar} onCerrar={() => setDepurar(null)}
         onListo={mensaje => { setDepurar(null); onAviso(mensaje); onRecargar() }} />}
@@ -697,6 +721,7 @@ const css = `
   .intro p { flex: 1 1 320px; }
   .modal .despues { margin-top: 10px; margin-bottom: 0; }
   .filtros { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-bottom: 16px; }
+  .filtros.tres { grid-template-columns: repeat(3, 1fr); }
   .filtro { display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; text-align: left; color: #52525b; background: #fff; border: 1px solid #e4e4e7; border-radius: 12px; }
   .filtro strong { font-size: 24px; line-height: 1.1; color: #18181b; }
   .filtro:hover { border-color: #a1a1aa; }
@@ -758,7 +783,7 @@ const css = `
     .acciones > .rojo { order: -1; flex-basis: 100%; }
     .menu summary { width: 100%; }
     .menu > div { left: 0; right: auto; }
-    .filtros { grid-template-columns: repeat(2, 1fr); }
+    .filtros, .filtros.tres { grid-template-columns: repeat(2, 1fr); }
     .filtro { flex-direction: row; align-items: center; justify-content: space-between; padding: 11px 14px; }
     .filtro strong { font-size: 18px; }
     .filtro.todos { grid-column: 1 / -1; }
