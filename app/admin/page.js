@@ -324,6 +324,67 @@ function ModalImportar({ egresados, onCerrar, onCambio }) {
   )
 }
 
+// Mensajes predeterminados. Para cambiar textos, valores o enlaces, edita solo este bloque.
+const MENSAJES = {
+  inactivo: {
+    boton: 'Inactivo',
+    titulo: 'Mensaje para afiliado inactivo',
+    asunto: 'Reactiva tu afiliación a ASEDUIS',
+    texto: (nombre) => `Hola, ${nombre}. Te escribimos de ASEDUIS, la Asociación de Egresados de la UIS.
+
+Recibimos tu registro y vimos que ya fuiste afiliado, pero tu afiliación está inactiva. Para volver a activarla, paga la anualidad de $128.000 en este enlace:
+https://www.aseduis.com/store/product/anualidad/
+
+Cuando hagas el pago, avísanos por este medio y actualizaremos tu estado. ¡Gracias por seguir con nosotros!`,
+  },
+  nuevo: {
+    boton: 'Nuevo',
+    titulo: 'Mensaje para afiliado nuevo',
+    asunto: 'Afíliate a ASEDUIS',
+    texto: (nombre) => `Hola, ${nombre}. Te escribimos de ASEDUIS, la Asociación de Egresados de la UIS.
+
+Recibimos tu registro y nos alegra que quieras ser parte de la asociación. Para afiliarte por primera vez, paga la afiliación de $192.000 en este enlace:
+https://www.aseduis.com/store/product/afiliacion/
+
+Cuando hagas el pago, avísanos por este medio y activaremos tu afiliación. ¡Te esperamos!`,
+  },
+}
+
+const primerNombre = (n) => {
+  const p = n.trim().split(/\s+/)[0].toLowerCase()
+  return p.charAt(0).toUpperCase() + p.slice(1)
+}
+
+function ModalMensaje({ solicitud, tipo, onCerrar, onContactado }) {
+  const mensaje = MENSAJES[tipo]
+  const [texto, setTexto] = useState(mensaje.texto(primerNombre(solicitud.nombre_completo)))
+  const [abierto, setAbierto] = useState(false)
+  const whatsapp = solicitud.telefono ? enlaceTelefono(solicitud.telefono) : ''
+  const tieneWhatsapp = whatsapp.startsWith('https://')
+  const contenido = encodeURIComponent(texto)
+
+  return (
+    <Modal titulo={mensaje.titulo} onCerrar={onCerrar}>
+      <p className="quien">
+        <strong>{solicitud.nombre_completo}</strong>
+        <small>C.C. {solicitud.cedula}{solicitud.telefono && ` · ${solicitud.telefono}`} · {solicitud.email}</small>
+      </p>
+      <label>Mensaje (puedes editarlo)<textarea className="campo texto-largo" rows={11} value={texto} onChange={e => setTexto(e.target.value)} /></label>
+      {!tieneWhatsapp && <p className="ayuda">Este número no es un celular, así que solo se puede enviar por correo.</p>}
+      <div className="envios">
+        {tieneWhatsapp && <a className="btn rojo" href={`${whatsapp}?text=${contenido}`} target="_blank" rel="noopener noreferrer" onClick={() => setAbierto(true)}>Enviar por WhatsApp</a>}
+        <a className={`btn ${tieneWhatsapp ? '' : 'rojo'}`} href={`mailto:${solicitud.email}?subject=${encodeURIComponent(mensaje.asunto)}&body=${contenido.replace(/%0A/g, '%0D%0A')}`} onClick={() => setAbierto(true)}>Enviar por correo</a>
+      </div>
+      {abierto && solicitud.estado === 'pendiente' && (
+        <div className="aviso bien enviado">
+          <span>¿Ya lo enviaste?</span>
+          <button className="btn" onClick={onContactado}>Sí, marcar contactado</button>
+        </div>
+      )}
+    </Modal>
+  )
+}
+
 // Celular colombiano o número con indicativo → WhatsApp; los demás → llamada
 function enlaceTelefono(t) {
   if (/^3\d{9}$/.test(t)) return `https://wa.me/57${t}`
@@ -367,6 +428,7 @@ function Solicitudes({ solicitudes, cargando, error, onRecargar, onAviso }) {
   const [ocupada, setOcupada] = useState(null)
   const [depurar, setDepurar] = useState(null)
   const [exportando, setExportando] = useState(false)
+  const [mensaje, setMensaje] = useState(null)
   const contactadas = solicitudes.filter(s => s.estado === 'contactado')
   const [busqueda, setBusqueda] = useState('')
   const [filtro, setFiltro] = useState('todas')
@@ -421,7 +483,7 @@ function Solicitudes({ solicitudes, cargando, error, onRecargar, onAviso }) {
   return (
     <>
       <div className="intro">
-        <p className="ayuda">Personas que no aparecieron en la consulta y pidieron ayuda para renovar. Estar aquí no las registra como egresados.</p>
+        <p className="ayuda">Personas que no aparecieron en la consulta. Revisa si ya fueron afiliadas o son nuevas, y envíales el mensaje que corresponde.</p>
         <div className="acciones">
           {solicitudes.length > 0 && <button className="btn" disabled={exportando} onClick={exportar}>{exportando ? 'Exportando...' : 'Exportar solicitudes'}</button>}
           {contactadas.length > 0 && <button className="btn" onClick={() => setDepurar(contactadas)}>Depurar contactados ({contactadas.length})</button>}
@@ -443,7 +505,7 @@ function Solicitudes({ solicitudes, cargando, error, onRecargar, onAviso }) {
       {error && <p className="aviso mal" role="alert">No se pudieron cargar las solicitudes: {error} <button className="enlace" onClick={onRecargar}>Reintentar</button></p>}
       <div className="tabla solicitudes">
         <table>
-          <thead><tr><th>Persona</th><th>Contacto</th><th>Estado</th><th>Recibida</th><th><span className="oculto">Acciones</span></th></tr></thead>
+          <thead><tr><th>Persona</th><th>Contacto</th><th>Estado</th><th>Enviar mensaje</th><th><span className="oculto">Acciones</span></th></tr></thead>
           <tbody>
             {visibles.map(s => (
               <tr key={s.id}>
@@ -452,8 +514,12 @@ function Solicitudes({ solicitudes, cargando, error, onRecargar, onAviso }) {
                   {s.telefono && <a className="enlace" href={enlaceTelefono(s.telefono)} target="_blank" rel="noopener noreferrer">{s.telefono}</a>}
                   <small><a className="enlace" href={`mailto:${s.email}`}>{s.email}</a></small>
                 </td>
-                <td><span className={`estado ${s.estado === 'pendiente' ? 'proximo' : 'activo'}`}>{s.estado === 'pendiente' ? 'Pendiente' : 'Contactado'}</span></td>
-                <td>{formato(new Date(s.created_at))}<small>{new Date(s.created_at).toLocaleTimeString('es-CO', { hour: 'numeric', minute: '2-digit' })}</small></td>
+                <td><span className={`estado ${s.estado === 'pendiente' ? 'proximo' : 'activo'}`}>{s.estado === 'pendiente' ? 'Pendiente' : 'Contactado'}</span><small>{formato(new Date(s.created_at))}</small></td>
+                <td className="mensajes">
+                  {Object.entries(MENSAJES).map(([tipo, m]) => (
+                    <button key={tipo} className="btn" onClick={() => setMensaje({ solicitud: s, tipo })}>{m.boton}</button>
+                  ))}
+                </td>
                 <td className="botones">
                   <button className={`btn ${s.estado === 'pendiente' ? 'borde' : ''}`} disabled={ocupada === s.id} onClick={() => cambiar(s)}>
                     {s.estado === 'pendiente' ? 'Marcar contactado' : 'Volver a pendiente'}
@@ -468,6 +534,8 @@ function Solicitudes({ solicitudes, cargando, error, onRecargar, onAviso }) {
           <p className="vacio">{cargando ? 'Cargando solicitudes...' : !solicitudes.length ? 'Todavía no hay solicitudes.' : busqueda ? `Sin resultados para "${busqueda}".` : 'No hay solicitudes en este grupo.'}</p>
         )}
       </div>
+      {mensaje && <ModalMensaje {...mensaje} onCerrar={() => setMensaje(null)}
+        onContactado={() => { setMensaje(null); cambiar(mensaje.solicitud) }} />}
       {depurar && <ModalDepurar solicitudes={depurar} onCerrar={() => setDepurar(null)}
         onListo={mensaje => { setDepurar(null); onAviso(mensaje); onRecargar() }} />}
     </>
@@ -687,7 +755,7 @@ const css = `
   .adm h1, .adm h2, .adm p { margin: 0; }
   .adm h1 { font-size: 24px; letter-spacing: -.02em; }
   .adm small { display: block; margin-top: 2px; font-size: 13px; color: #63636b; font-weight: 400; }
-  .adm button, .adm input { font: inherit; }
+  .adm button, .adm input, .adm textarea { font: inherit; }
   .adm button { cursor: pointer; }
   .adm button:disabled { opacity: .55; cursor: not-allowed; }
   .adm button:focus-visible, .adm summary:focus-visible { outline: 3px solid rgba(190,21,34,.35); outline-offset: 2px; }
@@ -717,6 +785,12 @@ const css = `
   .cuenta { min-width: 22px; padding: 1px 7px; font-size: 13px; text-align: center; color: #fff; background: #be1522; border-radius: 999px; }
   .intro { display: flex; align-items: center; justify-content: space-between; gap: 12px 20px; flex-wrap: wrap; margin-bottom: 16px; }
   .intro p { flex: 1 1 320px; }
+  .mensajes { white-space: nowrap; }
+  .mensajes .btn { min-height: 36px; padding: 0 13px; margin-right: 6px; }
+  .campo.texto-largo { height: auto; padding: 10px 12px; font-size: 14px !important; line-height: 1.5; resize: vertical; }
+  .envios { display: flex; gap: 8px; flex-wrap: wrap; }
+  .envios .btn { flex: 1; text-decoration: none; }
+  .enviado { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
   .modal .despues { margin-top: 10px; margin-bottom: 0; }
   .filtros { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 16px; }
   .filtros.tres { grid-template-columns: repeat(3, 1fr); }
@@ -794,5 +868,6 @@ const css = `
     .solicitudes td:nth-child(3) { grid-column: 2; grid-row: 1; justify-self: end; }
     .solicitudes td:nth-child(4), .solicitudes td:nth-child(5) { grid-column: 1 / -1; text-align: left; }
     .solicitudes .botones .btn { margin: 0 6px 0 0; }
+    .solicitudes .mensajes::before { content: 'Enviar mensaje'; display: block; margin-bottom: 6px; font-size: 13px; color: #63636b; }
   }
 `

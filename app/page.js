@@ -122,23 +122,23 @@ function SolicitudRenovacion({ cedulaInicial, yaSolicitada }) {
   if (enProceso) return (
     <section className="tarjeta invitacion" role="status">
       <h2>Tu solicitud está en proceso.</h2>
-      <p>Ya recibimos tus datos. Pronto nos comunicaremos contigo para ayudarte a renovar tu afiliación a ASEDUIS.</p>
+      <p>Ya recibimos tus datos. Pronto te enviaremos la información sobre tu afiliación a ASEDUIS.</p>
     </section>
   )
 
   if (enviado) return (
     <section className="tarjeta invitacion" role="status">
-      <h2>¡Gracias por contactarnos!</h2>
-      <p>Hemos recibido tus datos. Pronto nos comunicaremos contigo para ayudarte a renovar tu afiliación a ASEDUIS.</p>
+      <h2>¡Gracias por registrarte!</h2>
+      <p>Hemos recibido tus datos. Pronto te enviaremos la información sobre tu afiliación a ASEDUIS.</p>
     </section>
   )
 
   return (
     <section className="tarjeta invitacion">
       <div role="status">
-        <h2>Parece que llevas mucho tiempo sin renovar tu afiliación.</h2>
+        <h2>Queremos ayudarte con tu afiliación</h2>
       </div>
-      <p>Déjanos los siguientes datos y te responderemos pronto para ayudarte con el proceso de renovación de tu afiliación a ASEDUIS.</p>
+      <p>Si ya fuiste afiliado o quieres afiliarte por primera vez, regístrate con los siguientes datos. Revisaremos tu caso y te enviaremos la información para continuar con tu afiliación a ASEDUIS.</p>
 
       <form onSubmit={enviar} noValidate>
         <label className="etiqueta" htmlFor="sol-nombre">Nombre completo</label>
@@ -160,7 +160,7 @@ function SolicitudRenovacion({ cedulaInicial, yaSolicitada }) {
         {aviso && <div className="revisar" role="alert">{aviso}</div>}
 
         <button className="boton" type="submit" disabled={enviando}>
-          {enviando ? 'Enviando...' : 'Solicitar información para renovar'}
+          {enviando ? 'Enviando...' : 'Registrarme para recibir información'}
         </button>
       </form>
     </section>
