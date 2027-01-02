@@ -2,6 +2,7 @@
 import { useState } from 'react'
 
 const URL_RENOVACION = 'https://www.aseduis.com/store/product/anualidad-anticipada/'
+const URL_ANUALIDAD = 'https://www.aseduis.com/store/product/anualidad/'
 const FIN_PROMOCION = new Date('2027-01-01T00:00:00-05:00')
 // Quien vence desde el 1 de diciembre de 2027 ya renovó (los meses van de 0 a 11)
 const RENOVADO_DESDE = new Date(2027, 11, 1)
@@ -202,8 +203,11 @@ export default function ConsultaPage() {
   const vencida = !activo && dias !== null && dias <= 0
   const vence = leerFecha(resultado?.vigente_hasta)
   const yaRenovo = vence !== null && vence >= RENOVADO_DESDE
-  const mostrarRenovacion = resultado && !yaRenovo && new Date() < FIN_PROMOCION
-  const renovacion = mostrarRenovacion ? calcularRenovacion(resultado) : null
+  const mostrarRenovacion = activo && !yaRenovo && new Date() < FIN_PROMOCION
+  // Inactivos, vencidos y quienes vencen en 30 días o menos
+  const porVencer = activo && dias !== null && dias <= 30
+  const mostrarPago = resultado && !mostrarRenovacion && (!activo || porVencer)
+  const renovacion = mostrarRenovacion || porVencer ? calcularRenovacion(resultado) : null
 
   return (
     <main className="pg">
@@ -262,8 +266,20 @@ export default function ConsultaPage() {
                 </div>
               )}
 
-              {yaRenovo && activo && (
+              {yaRenovo && activo && !porVencer && (
                 <div className="nueva">Tu afiliación ya está renovada. No necesitas pagar de nuevo.</div>
+              )}
+
+              {mostrarPago && (
+                <div className="renovar">
+                  <h3>{porVencer ? 'Tu afiliación está por vencer' : vencida ? 'Tu afiliación está vencida' : 'Tu afiliación está inactiva'}</h3>
+                  <p className="lema">{porVencer ? 'Renueva tu anualidad y sigue con tus beneficios' : 'Paga tu anualidad para volver a activarla'}</p>
+                  {porVencer && (
+                    <div className="nueva">Tu vigencia actual va hasta el {renovacion.actual}. Si renuevas, tendrás vigencia hasta el <strong>{renovacion.nueva}</strong></div>
+                  )}
+                  <p className="texto">Después de pagar, el equipo de ASEDUIS actualizará tu estado manualmente. Puede tardar unos minutos en verse reflejado aquí.</p>
+                  <a className="boton" href={URL_ANUALIDAD} target="_blank" rel="noopener noreferrer">Presiona acá para pagar</a>
+                </div>
               )}
 
               {mostrarRenovacion && (
