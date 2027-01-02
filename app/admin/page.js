@@ -11,10 +11,9 @@ const FILTROS = [
   { valor: 'todos', label: 'Todos' },
   { valor: 'activo', label: 'Al día' },
   { valor: 'proximo', label: 'Por vencer' },
-  { valor: 'vencido', label: 'Vencidos' },
   { valor: 'inactivo', label: 'Inactivos' },
 ]
-const ETIQUETA = { activo: 'Al día', proximo: 'Por vencer', vencido: 'Vencido', inactivo: 'Inactivo' }
+const ETIQUETA = { activo: 'Al día', proximo: 'Por vencer', inactivo: 'Inactivo' }
 
 // ---------- Utilidades ----------
 // Una fecha sin hora (2026-12-31) se lee en hora local para que no se corra un día
@@ -24,12 +23,11 @@ const formato = (f) => f.toLocaleDateString('es-CO', { day: 'numeric', month: 's
 const hoyISO = () => new Date().toLocaleDateString('en-CA')
 const sinTildes = (t) => String(t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim()
 
+// Inactivo = desactivado o con la fecha vencida, igual que en la página pública
 function clasificar(e) {
-  if (e.estado !== 'Activo') return 'inactivo'
-  const d = diasHasta(e.fecha_vencimiento)
-  if (d === null) return 'activo'
-  if (d < 0) return 'vencido'
-  return d <= 30 ? 'proximo' : 'activo'
+  const vence = aFecha(e.fecha_vencimiento)
+  if (e.estado !== 'Activo' || (vence && vence < new Date())) return 'inactivo'
+  return vence && diasHasta(e.fecha_vencimiento) <= 30 ? 'proximo' : 'activo'
 }
 
 function textoVence(v) {
@@ -538,7 +536,7 @@ export default function AdminPage() {
   const terminar = (mensaje) => { setModal(null); setAviso(mensaje); cargar() }
   const cerrar = () => setModal(null)
 
-  const conteo = { todos: egresados.length, activo: 0, proximo: 0, vencido: 0, inactivo: 0 }
+  const conteo = { todos: egresados.length, activo: 0, proximo: 0, inactivo: 0 }
   egresados.forEach(e => { conteo[clasificar(e)]++ })
 
   const q = sinTildes(busqueda)
@@ -567,7 +565,7 @@ export default function AdminPage() {
           'Días restantes': clase === 'inactivo' ? '—' : diasHasta(e.fecha_vencimiento) ?? '—',
         })),
       })
-      guardarExcel([hoja('Al día', 'activo'), hoja('Por vencer', 'proximo'), hoja('Vencidos', 'vencido'), hoja('Inactivos', 'inactivo')],
+      guardarExcel([hoja('Al día', 'activo'), hoja('Por vencer', 'proximo'), hoja('Inactivos', 'inactivo')],
         `reporte_estados_${hoyISO()}.xlsx`)
     }
   }
@@ -720,14 +718,14 @@ const css = `
   .intro { display: flex; align-items: center; justify-content: space-between; gap: 12px 20px; flex-wrap: wrap; margin-bottom: 16px; }
   .intro p { flex: 1 1 320px; }
   .modal .despues { margin-top: 10px; margin-bottom: 0; }
-  .filtros { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-bottom: 16px; }
+  .filtros { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 16px; }
   .filtros.tres { grid-template-columns: repeat(3, 1fr); }
   .filtro { display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; text-align: left; color: #52525b; background: #fff; border: 1px solid #e4e4e7; border-radius: 12px; }
   .filtro strong { font-size: 24px; line-height: 1.1; color: #18181b; }
   .filtro:hover { border-color: #a1a1aa; }
   .filtro.sel { border-color: #be1522; box-shadow: inset 0 0 0 1px #be1522; color: #be1522; font-weight: 600; }
   .filtro.proximo strong { color: #92400e; }
-  .filtro.vencido strong { color: #b91c1c; }
+  .filtro.inactivo strong { color: #b91c1c; }
   .campo { display: block; width: 100%; height: 44px; margin-top: 6px; padding: 0 12px; font-size: 16px !important; font-weight: 400 !important; color: #18181b; background: #fff; border: 1px solid #c9c9cf; border-radius: 9px; outline: none; }
   .campo:focus { border-color: #be1522; box-shadow: 0 0 0 3px rgba(190,21,34,.14); }
   .campo.archivo { padding: 9px 12px; font-size: 14px !important; }
@@ -743,8 +741,7 @@ const css = `
   .estado { display: inline-block; padding: 4px 11px; font-size: 13px; font-weight: 600; white-space: nowrap; border-radius: 999px; }
   .estado.activo { color: #166534; background: #dcfce7; }
   .estado.proximo { color: #854d0e; background: #fef3c7; }
-  .estado.vencido { color: #991b1b; background: #fee2e2; }
-  .estado.inactivo { color: #52525b; background: #ececee; }
+  .estado.inactivo { color: #991b1b; background: #fee2e2; }
   .vacio { padding: 48px 20px; text-align: center; color: #63636b; }
   .mas { display: flex; align-items: center; justify-content: center; gap: 14px; margin-top: 16px; color: #63636b; }
   .modal { width: calc(100% - 32px); max-width: 460px; max-height: calc(100vh - 32px); padding: 24px; color: inherit; border: 0; border-radius: 16px; box-shadow: 0 24px 64px rgba(0,0,0,.28); }
